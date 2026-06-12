@@ -101,7 +101,9 @@ class MiniChatBot(nn.Module):
             if module.bias is not None:
                 nn.init.zeros_(module.bias)
         elif isinstance(module, nn.LayerNorm):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            nn.init.ones_(module.weight)
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters())
@@ -131,6 +133,7 @@ class MiniChatBot(nn.Module):
     
     @torch.no_grad()
     def generate(self, idx: torch.Tensor, max_new_tokens: int, temp: float = 1.0, top_k: int = 0) -> torch.Tensor:
+        training = self.training
         self.eval()
         for _ in range(max_new_tokens):
             idx_conditional = idx[:,-self.config.block_size:]
@@ -144,6 +147,7 @@ class MiniChatBot(nn.Module):
                 probs = F.softmax(logits, dim=-1)
                 next_token = torch.multinomial(probs, num_samples=1)
                 idx = torch.cat((idx, next_token), dim=1)
+        self.train(training)
         return idx
         
 

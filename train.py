@@ -131,7 +131,7 @@ def train(config: Config, data_path: str = None):
 
 def _save_checkpoint(model, optimizer, tokenizer, config, step, losses, tag):
     path = os.path.join(config.checkpoint_dir, f"model_{tag}.pt")
-    torch.save({"step": step, "model_state_dict": model.state_dict(), "optimizer_state_dict": optimizer.state_dict(), "config": config, "val_loss": losses.get("val"),"train_loss": losses.get("train")}, path)
+    torch.save({"step": step, "model_state_dict": model.state_dict(), "optimizer_state_dict": optimizer.state_dict(), "config": config, "val_loss": losses.get("validation"),"train_loss": losses.get("train")}, path)
     print(f"checkpoint saved: {path}")
 
 def load_checkpoint(path: str, device=None):
