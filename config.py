@@ -41,14 +41,14 @@ class Config:
     log_interval: int = 100
 
 TINY = Config(
-    block_size=64, n_embed=128, n_head=4, n_layer=4, dropout=0.1, batch_size=32, max_iters=2000
+    block_size=64, n_embed=128, n_head=4, n_layer=4, dropout=0.1, batch_size=32, max_iters=5000
 )
 
 SMALL = Config(
-    block_size=256, n_embed=384, n_head=6, n_layer=6, batch_size=64, max_iters=5000
+    block_size=256, n_embed=384, n_head=6, n_layer=6, batch_size=64, max_iters=15000
 )
 
 MEDIUM = Config(
-    block_size=512, n_embed=512, n_head=8, n_layer=8,batch_size=32, max_iters=10000,
+    block_size=512, n_embed=512, n_head=8, n_layer=8,batch_size=32, max_iters=30000,
 )
 

@@ -1,95 +1,172 @@
 # Transformer Model
 
-A compact character-level Transformer language model for educational experimentation and small-scale text generation.
+A compact, character-level Transformer language model for learning and experimentation.
 
 ## Overview
 
-This repository implements a minimal Transformer-based language model designed for character-level modeling. It is intended as a learning project to demonstrate the core pieces of a Transformer training pipeline:
+This repository demonstrates a minimal Transformer training and generation pipeline using character-level modeling. It is intended as an educational project, showing how tokenizer, positional embeddings, causal self-attention, and autoregressive generation work together.
 
-- data preparation and tokenization
-- positional embeddings and self-attention
-- transformer blocks with residual connections
-- autoregressive text generation
-- training with AdamW and cosine learning rate scheduling
+## Repository structure
 
-The model is small enough to run on CPU, GPU, or Apple Silicon, and the code is intentionally simple so you can inspect and modify each component.
+- `config.py` — hyperparameters and model size presets (`TINY`, `SMALL`, `MEDIUM`).
+- `tokenizer.py` — character tokenizer, dataset preparation, and batch sampling.
+- `model.py` — Transformer implementation with embedding layers, attention blocks, and generation logic.
+- `train.py` — training loop, optimizer setup, checkpoint saving/loading, and evaluation.
+- `serve.py` — Flask API server to load a checkpoint and serve generation requests.
+- `index.html` — simple browser UI for generating text via the local API.
+- `data/input.txt` — example text corpus used for training.
+- `checkpoints/` — saved tokenizer and model checkpoints.
 
-## Structure
-
-- `config.py` — model and training hyperparameters stored in a `Config` dataclass with presets for `TINY`, `SMALL`, and `MEDIUM` model sizes.
-- `tokenizer.py` — character-level tokenizer, dataset preparation, and batch sampling.
-- `model.py` — Transformer architecture implementation including embedding, causal self-attention, feed-forward layers, and generation.
-- `train.py` — training loop, checkpoint saving/loading, and evaluation utilities.
-- `data/input.txt` — example training corpus used for character-level language modeling.
-- `checkpoints/` — directory for saved tokenizer and model checkpoints.
-
-## Conceptual
-
-The project is built to illustrate how a Transformer can learn to predict the next character in a text sequence. It is not a production-scale model, but it demonstrates the key ideas behind autoregressive generation:
-
-- Characters are converted to numeric tokens using a shared vocabulary.
-- Each token is embedded and combined with positional embeddings.
-- Causal self-attention ensures the model only attends to previous tokens.
-- Transformer blocks stack attention and feed-forward layers with layer normalization.
-- Training minimizes cross-entropy loss to predict the next character in a sequence.
-- The model can then generate text one token at a time using its own predictions.
+---
 
 ## Requirements
 
-- Python 3.10+ recommended
-- PyTorch installed
+Recommended:
 
-Install dependencies with pip if needed:
+- Python 3.10 or newer
+- PyTorch
+- Flask
+- Flask-CORS
+
+Install required packages:
 
 ```bash
-python -m pip install torch
+python -m pip install torch flask flask-cors
 ```
 
-## How to Execute
+> If you are using a GPU or Apple Silicon, install the appropriate PyTorch build from https://pytorch.org.
 
-Run the training script from the repository root:
+---
+
+## Training the model
+
+From the repository root, run:
 
 ```bash
 python train.py --data data/input.txt --preset small
 ```
 
-Optional arguments:
+Common options:
 
 - `--data`: path to the training text file
-- `--preset`: model size preset (`tiny`, `small`, or `medium`)
+- `--preset`: `tiny`, `small`, or `medium`
 - `--iters`: override the default number of training iterations
 
-Example with fewer iterations for quick tests:
+Example quick test:
 
 ```bash
 python train.py --data data/input.txt --preset tiny --iters 1000
 ```
 
-During training, checkpoints are saved to `checkpoints/`, and `tokenizer.json` is also stored there.
+The script will:
 
-## Load Checkpoint
+- load and tokenize the text from `data/input.txt`
+- split the data into training and validation sets
+- build the Transformer model according to the selected preset
+- train with AdamW and a cosine learning-rate schedule
+- save checkpoints to `checkpoints/`
+- save `tokenizer.json` to `checkpoints/`
 
-Use the `load_checkpoint` function in `train.py` to restore a saved model:
+Saved checkpoint file names include `model_best.pt` and `model_best` is the best validation model.
+
+---
+
+## Loading a checkpoint
+
+Use `train.py` helper functions to load a saved checkpoint:
 
 ```python
 from train import load_checkpoint
+
 model, config = load_checkpoint("checkpoints/model_best.pt")
 ```
 
-The loaded model is returned in evaluation mode and can be used for generation.
+The loaded model is returned in evaluation mode and ready for generation.
 
-## Generating Text
+---
 
-After loading a model, generate new text with the `generate` method in `model.py`:
+## Generating text programmatically
+
+Load the tokenizer and model, then decode generated token IDs:
 
 ```python
 import torch
+from tokenizer import Tokenizer
 from train import load_checkpoint
 
+tokenizer = Tokenizer.load("checkpoints/tokenizer.json")
 model, config = load_checkpoint("checkpoints/model_best.pt")
-start = torch.tensor([[0]], dtype=torch.long)  # example start token index
-output = model.generate(start, max_new_tokens=100, temp=1.0, top_k=40)
-print(output)
+
+prompt = "To be"
+encoded = torch.tensor([tokenizer.encode(prompt)], dtype=torch.long)
+output_ids = model.generate(encoded, max_new_tokens=100, temp=0.8, top_k=40)
+print(tokenizer.decode(output_ids[0].tolist()))
 ```
 
-To convert output token IDs back to text, load the tokenizer from `checkpoints/tokenizer.json` and call `decode`.
+### Generate with a prompt
+
+- `max_new_tokens`: how many characters to sample after the prompt
+- `temp`: temperature for randomness (`1.0` is neutral, lower is more conservative)
+- `top_k`: restrict sampling to the top K next-token scores
+
+---
+
+## Running the API server
+
+Start the Flask web server with a checkpoint:
+
+```bash
+python serve.py --checkpoint checkpoints/model_best.pt --port 5000
+```
+
+API endpoints:
+
+- `GET /api/health` — returns server health, model status, and model metadata
+- `POST /api/generate` — generate text from a prompt
+
+Example request payload for generation:
+
+```json
+{
+  "prompt": "To be or not to be",
+  "max_tokens": 100,
+  "temperature": 0.8,
+  "top_k": 40
+}
+```
+
+Example `curl` call:
+
+```bash
+curl -X POST http://localhost:5000/api/generate \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"To be or not to be","max_tokens":100,"temperature":0.8,"top_k":40}'
+```
+
+---
+
+## Using the browser UI
+
+Open `index.html` in a browser and point the server URL to your running Flask server, for example:
+
+```text
+http://localhost:5000
+```
+
+Then enter a prompt and generate text from the model.
+
+---
+
+## Notes
+
+- The project is designed for learning and experimentation, not production use.
+- Ensure the prompt text only contains characters present in the tokenizer vocabulary.
+- If the prompt contains unsupported characters, the server falls back to a default token vector.
+
+---
+
+## Troubleshooting
+
+- If the server returns `Model not loaded`, confirm the checkpoint path is correct and the model was loaded successfully.
+- If training is slow, try a smaller `preset` or reduce `--iters`.
+- If the model fails to generate, verify `checkpoints/tokenizer.json` exists and matches the model vocabulary.

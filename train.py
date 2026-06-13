@@ -137,7 +137,7 @@ def _save_checkpoint(model, optimizer, tokenizer, config, step, losses, tag):
 def load_checkpoint(path: str, device=None):
     if device is None:
         device = get_device()
-    checkpt = torch.load(path, map_location=device)
+    checkpt = torch.load(path, map_location=device, weights_only=False)
     config = checkpt["config"]
 
     model = MiniChatBot(config).to(device)
@@ -145,7 +145,8 @@ def load_checkpoint(path: str, device=None):
     model.eval()
 
     print(f"load checkpoint from step: {checkpt['step']}")
-    print(f"Validation loss: {checkpt['val_loss']:.4f}")
+    val_loss = checkpt.get('val_loss')
+    print(f"Validation loss: {val_loss:.4f}" if val_loss is not None else "Validation loss: None")
 
     return model, config
 

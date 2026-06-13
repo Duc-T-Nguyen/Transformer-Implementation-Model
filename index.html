@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shakespeare GPT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink:       #1a1714;
+    --ink-mid:   #4a4540;
+    --ink-soft:  #8a8278;
+    --parchment: #f7f3eb;
+    --parchment-dark: #ede8dc;
+    --rule:      #d4cdc0;
+    --gold:      #9a7c3a;
+    --gold-light:#e8d89a;
+    --red:       #8b2020;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--parchment);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--rule);
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: baseline;
+    gap: 1.25rem;
+  }
+  header h1 {
+    font-family: 'IM Fell English', serif;
+    font-size: 1.6rem;
+    font-weight: 400;
+    letter-spacing: .01em;
+    color: var(--ink);
+  }
+  header h1 em { color: var(--gold); font-style: italic; }
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    padding: 4px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 100px;
+    background: var(--parchment-dark);
+    cursor: pointer;
+    transition: border-color .15s;
+  }
+  .status-pill:hover { border-color: var(--gold); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rule); flex-shrink: 0; }
+  .dot.on  { background: #4a7c3a; }
+  .dot.off { background: var(--red); }
+  .dot.spin { background: var(--gold); animation: blink .8s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  /* ── Layout ── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 0;
+  }
+
+  /* ── Left panel ── */
+  aside {
+    border-right: 1px solid var(--rule);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .panel-title {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: .6rem;
+  }
+  .server-row { display: flex; gap: 6px; }
+  .server-row input {
+    flex: 1;
+    padding: 7px 10px;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: white;
+    color: var(--ink);
+    outline: none;
+  }
+  .server-row input:focus { border-color: var(--gold); }
+  .btn-sm {
+    padding: 7px 13px;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: white;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+    white-space: nowrap;
+  }
+  .btn-sm:hover { background: var(--parchment-dark); border-color: var(--gold); }
+
+  .model-meta { display: flex; flex-direction: column; gap: 5px; }
+  .meta-row { display: flex; justify-content: space-between; font-size: 12px; }
+  .meta-row .key { color: var(--ink-soft); }
+  .meta-row .val { font-weight: 500; color: var(--ink); }
+
+  .ctrl-block { display: flex; flex-direction: column; gap: 1rem; }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-bottom: 5px;
+  }
+  .ctrl label strong { color: var(--ink); font-weight: 500; }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--gold);
+    cursor: pointer;
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px;
+    font-family: 'IM Fell English', serif;
+    padding: 4px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 100px;
+    background: transparent;
+    color: var(--ink-mid);
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .chip:hover { background: var(--parchment-dark); border-color: var(--gold); color: var(--ink); }
+
+  /* ── Right panel ── */
+  section.main-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem 2rem;
+    gap: 1rem;
+  }
+
+  .prompt-area {
+    position: relative;
+  }
+  .prompt-area label {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: .5rem;
+  }
+  textarea#prompt {
+    width: 100%;
+    min-height: 80px;
+    padding: 12px 14px;
+    font-family: 'IM Fell English', serif;
+    font-size: 15px;
+    line-height: 1.6;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: white;
+    color: var(--ink);
+    resize: vertical;
+    outline: none;
+    transition: border-color .15s;
+  }
+  textarea#prompt:focus { border-color: var(--gold); }
+  textarea#prompt::placeholder { color: var(--ink-soft); font-style: italic; }
+
+  .generate-row { display: flex; align-items: center; gap: .75rem; }
+  .btn-generate {
+    padding: 10px 28px;
+    font-size: 14px;
+    font-family: 'IM Fell English', serif;
+    background: var(--ink);
+    color: var(--parchment);
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background .15s, opacity .15s;
+    letter-spacing: .02em;
+  }
+  .btn-generate:hover:not(:disabled) { background: var(--ink-mid); }
+  .btn-generate:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-clear {
+    padding: 10px 16px;
+    font-size: 13px;
+    font-family: 'Inter', sans-serif;
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-clear:hover { background: var(--parchment-dark); color: var(--ink); }
+  .generating-note { font-size: 12px; color: var(--ink-soft); font-style: italic; display: none; }
+
+  .output-wrap {
+    flex: 1;
+    position: relative;
+  }
+  .output-wrap label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: .5rem;
+  }
+  .copy-link {
+    font-size: 11px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--gold);
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-family: 'Inter', sans-serif;
+    font-weight: 400;
+  }
+  .copy-link:hover { text-decoration: underline; }
+  #output {
+    width: 100%;
+    min-height: 320px;
+    padding: 1.25rem 1.5rem;
+    font-family: 'IM Fell English', serif;
+    font-size: 15px;
+    line-height: 1.85;
+    background: white;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-y: auto;
+  }
+  #output .placeholder {
+    color: var(--ink-soft);
+    font-style: italic;
+    font-size: 14px;
+  }
+  #output .prompt-part { color: var(--gold); }
+  #output .error { color: var(--red); font-family: 'Inter', sans-serif; font-size: 13px; font-style: normal; }
+
+  /* ── Ornament divider ── */
+  .ornament {
+    text-align: center;
+    color: var(--rule);
+    font-size: 18px;
+    letter-spacing: .3em;
+    user-select: none;
+  }
+
+  @media (max-width: 680px) {
+    main { grid-template-columns: 1fr; }
+    aside { border-right: none; border-bottom: 1px solid var(--rule); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Shakespeare <em>GPT</em></h1>
+  <div class="status-pill" onclick="checkHealth()" title="Click to reconnect">
+    <div class="dot spin" id="dot"></div>
+    <span id="status-text">Not connected</span>
+  </div>
+</header>
+
+<main>
+  <!-- Left sidebar -->
+  <aside>
+
+    <div>
+      <div class="panel-title">Server</div>
+      <div class="server-row">
+        <input type="text" id="serverUrl" value="http://localhost:5001" placeholder="http://localhost:5001"/>
+        <button class="btn-sm" onclick="checkHealth()">Connect</button>
+      </div>
+    </div>
+
+    <div class="model-meta" id="modelMeta" style="display:none">
+      <div class="panel-title">Model</div>
+      <div class="meta-row"><span class="key">Device</span><span class="val" id="m-device">—</span></div>
+      <div class="meta-row"><span class="key">Vocabulary</span><span class="val" id="m-vocab">—</span></div>
+      <div class="meta-row"><span class="key">Layers</span><span class="val" id="m-layers">—</span></div>
+      <div class="meta-row"><span class="key">Embedding</span><span class="val" id="m-embed">—</span></div>
+      <div class="meta-row"><span class="key">Heads</span><span class="val" id="m-heads">—</span></div>
+      <div class="meta-row"><span class="key">Context</span><span class="val" id="m-ctx">—</span></div>
+    </div>
+
+    <div class="ctrl-block">
+      <div class="panel-title">Parameters</div>
+      <div class="ctrl">
+        <label>Tokens <strong id="lbl-tokens">300</strong></label>
+        <input type="range" min="50" max="1000" step="50" value="300" id="sl-tokens"
+               oninput="document.getElementById('lbl-tokens').textContent=this.value"/>
+      </div>
+      <div class="ctrl">
+        <label>Temperature <strong id="lbl-temp">0.80</strong></label>
+        <input type="range" min="0.1" max="1.5" step="0.05" value="0.8" id="sl-temp"
+               oninput="document.getElementById('lbl-temp').textContent=parseFloat(this.value).toFixed(2)"/>
+      </div>
+      <div class="ctrl">
+        <label>Top-k <strong id="lbl-topk">40</strong></label>
+        <input type="range" min="0" max="200" step="5" value="40" id="sl-topk"
+               oninput="document.getElementById('lbl-topk').textContent=this.value"/>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">Quick prompts</div>
+      <div class="chips">
+        <button class="chip" onclick="setPrompt('HAMLET:\n')">Hamlet</button>
+        <button class="chip" onclick="setPrompt('ROMEO:\n')">Romeo</button>
+        <button class="chip" onclick="setPrompt('JULIET:\n')">Juliet</button>
+        <button class="chip" onclick="setPrompt('KING LEAR:\n')">King Lear</button>
+        <button class="chip" onclick="setPrompt('OTHELLO:\n')">Othello</button>
+        <button class="chip" onclick="setPrompt('To be, or not to be')">To be...</button>
+        <button class="chip" onclick="setPrompt('All the world\'s a stage')">World stage</button>
+        <button class="chip" onclick="setPrompt('\n')">Blank</button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Main panel -->
+  <section class="main-panel">
+
+    <div class="prompt-area">
+      <label>Prompt</label>
+      <textarea id="prompt" placeholder="Enter a prompt — or pick one from the left…"></textarea>
+    </div>
+
+    <div class="generate-row">
+      <button class="btn-generate" id="genBtn" onclick="generate()" disabled>Generate</button>
+      <button class="btn-clear" onclick="clearOutput()">Clear</button>
+      <span class="generating-note" id="genNote">Writing verse…</span>
+    </div>
+
+    <div class="ornament">❦ ❦ ❦</div>
+
+    <div class="output-wrap">
+      <label>
+        Output
+        <button class="copy-link" onclick="copyOutput()" id="copyBtn" style="display:none">Copy text</button>
+      </label>
+      <div id="output">
+        <span class="placeholder">The stage awaits. Generate some Shakespeare above.</span>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<script>
+let serverUrl = 'http://localhost:5001';
+
+function setPrompt(t){ document.getElementById('prompt').value = t; }
+
+async function checkHealth(){
+  serverUrl = document.getElementById('serverUrl').value.replace(/\/+$/,'');
+  const dot = document.getElementById('dot');
+  const txt = document.getElementById('status-text');
+  const meta = document.getElementById('modelMeta');
+  dot.className = 'dot spin'; txt.textContent = 'Connecting…';
+  try {
+    const r = await fetch(serverUrl + '/api/health');
+    const d = await r.json();
+    dot.className = 'dot on';
+    txt.textContent = 'Connected · ' + (d.device || '');
+    document.getElementById('genBtn').disabled = false;
+    document.getElementById('m-device').textContent = d.device;
+    document.getElementById('m-vocab').textContent  = d.vocab_size + ' chars';
+    document.getElementById('m-layers').textContent = d.n_layer;
+    document.getElementById('m-embed').textContent  = d.n_embed;
+    document.getElementById('m-heads').textContent  = d.n_head;
+    document.getElementById('m-ctx').textContent    = d.block_size + ' tokens';
+    meta.style.display = 'flex';
+  } catch(e) {
+    dot.className = 'dot off';
+    txt.textContent = 'Cannot connect';
+    document.getElementById('genBtn').disabled = true;
+    meta.style.display = 'none';
+  }
+}
+
+async function generate(){
+  const btn  = document.getElementById('genBtn');
+  const note = document.getElementById('genNote');
+  const out  = document.getElementById('output');
+  const cpb  = document.getElementById('copyBtn');
+
+  btn.disabled = true; note.style.display = 'inline';
+  out.innerHTML = '<span class="placeholder" style="font-style:italic;color:var(--ink-soft)">Writing verse…</span>';
+  cpb.style.display = 'none';
+
+  const prompt = document.getElementById('prompt').value || '\n';
+  try {
+    const r = await fetch(serverUrl + '/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt,
+        max_tokens:  parseInt(document.getElementById('sl-tokens').value),
+        temperature: parseFloat(document.getElementById('sl-temp').value),
+        top_k:       parseInt(document.getElementById('sl-topk').value),
+      })
+    });
+    const d = await r.json();
+    if (d.error) {
+      out.innerHTML = `<span class="error">Error: ${d.error}</span>`;
+    } else {
+      const promptLen = prompt.length;
+      const promptPart = d.generated.slice(0, promptLen);
+      const genPart    = d.generated.slice(promptLen);
+      out.innerHTML = '';
+      if (promptPart) {
+        const ps = document.createElement('span');
+        ps.className = 'prompt-part'; ps.textContent = promptPart;
+        out.appendChild(ps);
+      }
+      const gs = document.createElement('span');
+      gs.textContent = genPart; out.appendChild(gs);
+      cpb.style.display = 'inline';
+    }
+  } catch(e) {
+    out.innerHTML = `<span class="error">Network error — is the server still running?<br>${e.message}</span>`;
+  }
+  btn.disabled = false; note.style.display = 'none';
+}
+
+function clearOutput(){
+  document.getElementById('output').innerHTML = '<span class="placeholder">The stage awaits. Generate some Shakespeare above.</span>';
+  document.getElementById('copyBtn').style.display = 'none';
+}
+
+function copyOutput(){
+  const text = document.getElementById('output').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const b = document.getElementById('copyBtn');
+    b.textContent = 'Copied!';
+    setTimeout(() => b.textContent = 'Copy text', 1500);
+  });
+}
+
+checkHealth();
+</script>
+</body>
+</html>
